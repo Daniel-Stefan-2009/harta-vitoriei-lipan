@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>Baltagul – Traseul Vitoriei Lipan (Leaflet)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css"/>
+
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; }
+    .panel {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.95); padding: 10px 12px;
+      border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      font-family: Arial, sans-serif; max-width: 360px; font-size: 13px;
+    }
+    .panel h2 { margin: 0 0 6px 0; font-size: 14px; }
+    .panel button {
+      width: 100%; padding: 8px; margin-top: 8px; border: none;
+      border-radius: 8px; background: #1a73e8; color: white;
+      font-size: 13px; cursor: pointer;
+    }
+    #map { background: #e8eee8; }
+    #status { position: absolute; z-index: 1100; bottom: 36px; left: 10px; right: 10px; max-width: 430px; background: white; padding: 10px; border-radius: 8px; font: 13px Arial, sans-serif; box-shadow: 0 2px 8px #0003; }
+    .num-icon {
+      background: #c62828; color: white; font-weight: bold;
+      border-radius: 50%; width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="status" role="status">Se încarcă fundalul cartografic...</div>
+
+<div class="panel">
+  <h2>Traseu (ordine fixă)</h2>
+  <div>
+    
+  </div>
+  
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+<script>
+  // Coordonate verificate (vezi explicația din conversație)
+  const traseu = [
+    { nume: "Măgura Tarcăului (vârf), Neamț", lat: 46.84278, lng: 26.08056 },
+    { nume: "Mănăstirea Bistrița, Neamț",      lat: 46.95810, lng: 26.28920 },
+	{ nume: "Piatra Neamț, Neamț",             lat: 46.92690, lng: 26.37060 },
+	{ nume: "Măgura Tarcăului (vârf), Neamț", lat: 46.84400, lng: 26.08300 },
+	{ nume: "Bistrița, Neamț", lat: 46.95333, lng: 26.290000 },
+    { nume: "Bicaz, Neamț",                    lat: 46.90930, lng: 26.08740 },
+    { nume: "Călugăreni (Poiana Teiului), Neamț", lat: 47.07417, lng: 25.94806 },
+    { nume: "Farcașa (com.), Neamț",           lat: 47.15400, lng: 25.84110 },
+    { nume: "Borca (com.), Neamț",             lat: 47.17820, lng: 25.783 },
+    { nume: "Crucea (com.), Suceava",          lat: 47.35000, lng: 25.60733 },
+    { nume: "Vatra Dornei, Suceava",           lat: 47.35000, lng: 25.36667 },
+	{ nume: "Păltiniș, Suceava",           lat: 47.193000, lng: 25.43333 },
+	{ nume: "Dârmoxa, Suceava",           lat: 47.18590, lng: 25.54430 },
+	{ nume: "Broșteni, Suceava",           lat: 47.24070, lng: 25.69720 },
+	{ nume: "Borca, Neamț",           lat: 47.186, lng: 25.788 },
+	{ nume: "Sabasa, Neamț",           lat: 47.20194, lng: 25.81520 },
+    { nume: "Suha (sat, Mălini), Suceava",     lat: 47.41667, lng: 26.05000 },
+	{ nume: "Râpa unde a fost găsit Nechifor",           lat: 47.27000, lng: 25.888 },
+  ];
+
+  const map = L.map("map");
+
+  function iconNumerotat(nr) {
+    return L.divIcon({
+      className: "",
+      html: `<div class="num-icon">${nr}</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+      popupAnchor: [0, -14]
+    });
+  }
+
+  traseu.forEach((loc, i) => {
+    L.marker([loc.lat, loc.lng], { icon: iconNumerotat(i + 1) })
+      .addTo(map)
+      .bindPopup(`<b>${i + 1}. ${loc.nume}</b><br>${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`);
+  });
+
+  const coordonate = traseu.map(p => [p.lat, p.lng]);
+  const linie = L.polyline(coordonate, { color: "red", weight: 4, opacity: 0.9 }).addTo(map);
+  map.fitBounds(linie.getBounds(), { padding: [40, 40] });
+
+  // Fundal vectorial: OpenFreeMap, fără serverul raster OSM.
+  const status = document.getElementById('status');
+  const mesajEroare = 'Fundalul nu s-a încărcat. Verifică internetul și suportul WebGL al browserului, apoi reîncarcă pagina. Traseul rămâne disponibil.';
+  try {
+    if (!window.maplibregl || !L.maplibreGL) throw new Error('Biblioteca de hartă nu este disponibilă.');
+    const fundal = L.maplibreGL({
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      attribution: '<a href="https://openfreemap.org/">OpenFreeMap</a> | © <a href="https://openmaptiles.org/">OpenMapTiles</a> | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const gl = fundal.getMaplibreMap();
+    const timer = setTimeout(() => { status.textContent = mesajEroare; }, 25000);
+    gl.on('idle', () => { if (gl.isStyleLoaded()) { clearTimeout(timer); status.hidden = true; } });
+    gl.on('error', (event) => { console.warn('OpenFreeMap:', event.error); });
+  } catch (error) {
+    status.textContent = mesajEroare;
+    console.error(error);
+  }
+
+ 
+</script>
+</body>
+</html>
